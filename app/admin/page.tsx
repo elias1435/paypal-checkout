@@ -3,6 +3,8 @@ import { isAdmin } from "@/lib/auth";
 import { listPayments } from "@/lib/store";
 import { explain } from "@/lib/paypal";
 import AdminNav from "./AdminNav";
+import RefreshNowButton from "./RefreshNowButton";
+import { isNowPaymentId } from "@/lib/nowpayments-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +85,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 </td>
                 <td>
                   <span className={`badge ${p.status}`}>{STATUS[p.status] ?? p.status}</span>
+                  {p.gateway === "nowpayments" && p.status !== "COMPLETED" && p.status !== "REFUNDED" && isNowPaymentId(p.captureId) && (
+                    <RefreshNowButton orderId={p.orderId} />
+                  )}
                   {p.error && (
                     <div className="pay-err" title={explain(p.error.split(" ")[0]) ?? p.error}>
                       <code dir="ltr">{p.error.split(" ")[0]}</code>

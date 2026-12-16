@@ -48,6 +48,7 @@ export default function SettingsForm({ initial, initialLogoVersion, adminUser, u
   const logoUrl = logoVersion ? `/api/logo?v=${logoVersion}` : null;
 
   async function save() {
+    if (keyForm.apiKey || keyForm.ipnSecret) notify("err", "שימו לב: מפתחות NOWPayments לא נשמרים כאן – לחצו \"שמירת מפתחות\"");
     setSaving(true);
     try {
       const data = await send("/api/admin/settings", {
@@ -99,7 +100,8 @@ export default function SettingsForm({ initial, initialLogoVersion, adminUser, u
       });
       setNowKeys({ apiKeyTail: data.apiKeyTail, ipnSecretSet: data.ipnSecretSet });
       setKeyForm({ apiKey: "", ipnSecret: "", currentPassword: "" });
-      notify("ok", "מפתחות NOWPayments נשמרו");
+      const saved = [data.savedApiKey && "API Key", data.savedIpnSecret && "IPN Secret"].filter(Boolean).join(" + ");
+      notify("ok", `נשמר: ${saved}${data.ipnSecretSet ? "" : " · שימו לב: IPN Secret עדיין חסר"}`);
     } catch (e) {
       notify("err", (e as Error).message);
     }
@@ -246,12 +248,12 @@ export default function SettingsForm({ initial, initialLogoVersion, adminUser, u
             <form className="keys" onSubmit={saveNowKeys} autoComplete="off">
               <div className="field">
                 <label htmlFor="nowApiKey">API Key {nowKeys.apiKeyTail && <span className="opt">(שמור: ••••{nowKeys.apiKeyTail})</span>}</label>
-                <input id="nowApiKey" dir="ltr" autoComplete="off" placeholder={nowKeys.apiKeyTail ? "השאירו ריק כדי לא לשנות" : "הדביקו כאן"}
+                <input id="nowApiKey" name="np-api-key" dir="ltr" autoComplete="off" spellCheck={false} data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder={nowKeys.apiKeyTail ? "השאירו ריק כדי לא לשנות" : "הדביקו כאן"}
                   value={keyForm.apiKey} onChange={(e) => setKeyForm({ ...keyForm, apiKey: e.target.value })} />
               </div>
               <div className="field">
                 <label htmlFor="nowIpn">IPN Secret {nowKeys.ipnSecretSet && <span className="opt">(שמור)</span>}</label>
-                <input id="nowIpn" type="password" dir="ltr" autoComplete="new-password" placeholder={nowKeys.ipnSecretSet ? "השאירו ריק כדי לא לשנות" : "הדביקו כאן"}
+                <input id="nowIpn" name="np-ipn-secret" dir="ltr" autoComplete="off" spellCheck={false} data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder={nowKeys.ipnSecretSet ? "השאירו ריק כדי לא לשנות" : "הדביקו כאן"}
                   value={keyForm.ipnSecret} onChange={(e) => setKeyForm({ ...keyForm, ipnSecret: e.target.value })} />
               </div>
               <div className="field">
@@ -261,6 +263,9 @@ export default function SettingsForm({ initial, initialLogoVersion, adminUser, u
               </div>
               <div><button className="btn btn-outline" type="submit">שמירת מפתחות</button></div>
             </form>
+            {(keyForm.apiKey || keyForm.ipnSecret) && (
+              <p className="notice">המפתחות עוד לא נשמרו – הזינו סיסמת מנהל ולחצו &quot;שמירת מפתחות&quot;. הכפתור &quot;שמירת הגדרות&quot; לא שומר מפתחות.</p>
+            )}
             <div className="field">
               <label>כתובת IPN (להדבקה בלוח הבקרה של NOWPayments)</label>
               <div className="copy-row">

@@ -33,5 +33,5 @@ export async function POST(req: Request) {
     console.error(e);
     return NextResponse.json({ error: "השמירה נכשלה (בעיה במסד הנתונים)" }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, ...maskNow(next) });
+  return NextResponse.json({ ok: true, ...maskNow(next), savedApiKey: Boolean(apiKey), savedIpnSecret: Boolean(ipnSecret) });
 }

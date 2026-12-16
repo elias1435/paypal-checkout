@@ -271,3 +271,5 @@ select {
 .keys { display: grid; gap: 0; margin-top: 8px; }
 .copy-row { display: flex; gap: 8px; }
 .copy-row input { font-size: 13px; }
+.refresh { margin-top: 6px; }
+.refresh .link-btn { font-size: 12.5px; }
