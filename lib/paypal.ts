@@ -39,9 +39,28 @@ const EXPLAIN: Record<string, string> = {
   UNILATERAL: "התשלום ממתין: החשבון המקבל לא מאומת/לא הושלם. יש להשלים את פתיחת החשבון ב-PayPal.",
   VERIFICATION_REQUIRED: "התשלום ממתין: PayPal דורשת אימות של החשבון המקבל.",
   PENDING_REVIEW: "התשלום ממתין לבדיקה של PayPal. בדרך כלל מתאשר תוך 24 שעות.",
+  // ---- NOWPayments ----
+  "NOW:waiting": "NOWPayments: ממתין לתשלום מהלקוח.",
+  "NOW:confirming": "NOWPayments: התשלום התקבל וממתין לאישורי הרשת (בלוקצ'יין).",
+  "NOW:confirmed": "NOWPayments: התשלום אושר ברשת ובדרך לחשבון שלכם.",
+  "NOW:sending": "NOWPayments: הכסף בהעברה לארנק שלכם.",
+  "NOW:partially_paid": "NOWPayments: הלקוח שילם פחות מהסכום הנדרש. בדקו בלוח הבקרה של NOWPayments.",
+  "NOW:failed": "NOWPayments: התשלום נכשל.",
+  "NOW:expired": "NOWPayments: הלקוח לא שילם בזמן וחשבונית התשלום פגה.",
+  "NOW:refunded": "NOWPayments: התשלום הוחזר ללקוח.",
+  "NOW:AMOUNT_MISMATCH": "NOWPayments דיווחה על סכום או מטבע שונים מההזמנה, לכן התשלום לא סומן כהושלם. בדקו ידנית בלוח הבקרה.",
+  AMOUNT_MISMATCH: "NOWPayments דיווחה על סכום או מטבע שונים מההזמנה, לכן התשלום לא סומן כהושלם. בדקו ידנית בלוח הבקרה.",
+  BAD_IPN_SIGNATURE: "הודעת אישור תשלום מ-NOWPayments נדחתה כי החתימה לא תואמת. ודאו שה-IPN Secret בהגדרות זהה לזה שבלוח הבקרה של NOWPayments (Store Settings → IPN).",
+  ORDER_MISMATCH: "הודעת התשלום לא תאמה את ההזמנה ולכן נדחתה.",
+  NO_API_KEY: "לא הוגדר API Key של NOWPayments. הזינו אותו בהגדרות.",
+  NO_IPN_SECRET: "לא הוגדר IPN Secret. בלעדיו האתר לא יכול לאשר תשלומים אוטומטית, ולכן NOWPayments לא יוצג ללקוחות.",
+  INVALID_API_KEY: "ה-API Key של NOWPayments שגוי, או שייך לסביבה אחרת (Sandbox/Live).",
+  HTTP_401: "ההרשאה נדחתה – בדרך כלל API Key שגוי, או שייך לסביבה אחרת (Sandbox/Live).",
+  HTTP_403: "ההרשאה נדחתה – בדרך כלל API Key שגוי, או שייך לסביבה אחרת (Sandbox/Live).",
+  BAD_INVOICE_URL: "NOWPayments החזירה כתובת תשלום לא צפויה, ולכן הלקוח לא הועבר אליה.",
 };
 
-export const explain = (code: string) => EXPLAIN[code.replace(/^PENDING:/, "")] ?? null;
+export const explain = (code: string) => EXPLAIN[code] ?? EXPLAIN[code.replace(/^PENDING:/, "")] ?? null;
 
 async function toError(step: string, res: Response): Promise<PayPalError> {
   const j = await res.json().catch(() => ({}));
@@ -88,19 +107,28 @@ export function captureOrder(orderId: string) {
 }
 
 // ---------- Error log (last 30, kept in the database for the admin check page) ----------
-export type LoggedError = { at: string; step: string; status: number; code: string; detail: string; debugId?: string; orderId?: string };
+export type LoggedError = {
+  at: string; gateway?: "paypal" | "nowpayments"; step: string; status: number;
+  code: string; detail: string; debugId?: string; orderId?: string;
+};
+
+/** Append to the shared gateway error log (newest first, max 30). */
+export async function appendErrorLog(entry: Omit<LoggedError, "at">): Promise<LoggedError> {
+  const full = { at: new Date().toISOString(), ...entry, detail: entry.detail.slice(0, 300) };
+  try {
+    const list: LoggedError[] = JSON.parse((await kvGet("paypal_errors")) ?? "[]");
+    await kvSet("paypal_errors", JSON.stringify([full, ...list].slice(0, 30)));
+  } catch {}
+  return full;
+}
 
 export async function logPayPalError(e: unknown, orderId?: string) {
   console.error(e);
-  const entry: LoggedError =
+  return appendErrorLog(
     e instanceof PayPalError
-      ? { at: new Date().toISOString(), step: e.step, status: e.status, code: e.code, detail: e.detail.slice(0, 300), debugId: e.debugId, orderId }
-      : { at: new Date().toISOString(), step: "network", status: 0, code: "NETWORK_ERROR", detail: String((e as Error)?.message ?? e).slice(0, 300), orderId };
-  try {
-    const list: LoggedError[] = JSON.parse((await kvGet("paypal_errors")) ?? "[]");
-    await kvSet("paypal_errors", JSON.stringify([entry, ...list].slice(0, 30)));
-  } catch {}
-  return entry;
+      ? { gateway: "paypal", step: e.step, status: e.status, code: e.code, detail: e.detail, debugId: e.debugId, orderId }
+      : { gateway: "paypal", step: "network", status: 0, code: "NETWORK_ERROR", detail: String((e as Error)?.message ?? e), orderId }
+  );
 }
 
 export async function recentPayPalErrors(): Promise<LoggedError[]> {

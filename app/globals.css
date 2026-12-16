@@ -245,3 +245,29 @@ select {
 .checks .why { margin-top: 6px; font-size: 14px; }
 .pay-err { margin-top: 6px; font-size: 12px; color: var(--err); white-space: normal; max-width: 260px; }
 .pay-err code { font-size: 11px; }
+
+/* ---------- Payment method choice ---------- */
+.methods { display: grid; gap: 8px; margin-bottom: 16px; animation: rise .4s both; }
+.methods-title { font-weight: 600; font-size: 14px; }
+.method {
+  display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; cursor: pointer; font-weight: 600;
+  border: 1.5px solid var(--line); border-radius: 14px; background: var(--field); transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.method input { position: absolute; opacity: 0; pointer-events: none; }
+.method:hover { border-color: #cfd3dc; }
+.method.on { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+.method-icon {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; color: #fff; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.btn-pay { padding: 15px; font-size: 17px; border-radius: 999px; margin: 0 0 8px; }
+.gw { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #eef0f4; color: var(--muted); }
+.gw.nowpayments { background: #fff3e0; color: #b45309; }
+.badge.EXPIRED, .badge.REFUNDED { background: #eef0f4; color: var(--muted); }
+.gateways { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.gateway { border: 1.5px solid var(--line); border-radius: 16px; padding: 16px 16px 4px; transition: border-color .2s, background .2s; }
+.gateway.on { border-color: #4f46e5; background: #fbfbff; }
+.gateway .check-row { margin: 0 0 12px; }
+.keys { display: grid; gap: 0; margin-top: 8px; }
+.copy-row { display: flex; gap: 8px; }
+.copy-row input { font-size: 13px; }

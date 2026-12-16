@@ -3,9 +3,12 @@
 import { useState } from "react";
 
 type Step = { name: string; ok: boolean; info: string; code?: string; explanation?: string | null };
-const NAMES: Record<string, string> = { auth: "התחברות ל-PayPal (Client ID + Secret)", order: "יצירת הזמנת בדיקה" };
+const NAMES: Record<string, string> = {
+  auth: "התחברות ל-PayPal (Client ID + Secret)", order: "יצירת הזמנת בדיקה",
+  key: "API Key של NOWPayments", status: "חיבור ל-NOWPayments", invoice: "יצירת חשבונית בדיקה", ipn: "IPN Secret (אישור תשלומים אוטומטי)",
+};
 
-export default function CheckButton() {
+export default function CheckButton({ endpoint = "/api/admin/paypal-check" }: { endpoint?: string }) {
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [error, setError] = useState("");
@@ -15,7 +18,7 @@ export default function CheckButton() {
     setError("");
     setSteps(null);
     try {
-      const res = await fetch("/api/admin/paypal-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "הבדיקה נכשלה");
       setSteps(data.steps);
@@ -26,7 +29,7 @@ export default function CheckButton() {
     }
   }
 
-  const allOk = steps && steps.length === 2 && steps.every((s) => s.ok);
+  const allOk = steps && steps.length >= 2 && steps.every((s) => s.ok);
   return (
     <div>
       <button className="btn" style={{ width: "auto", padding: "12px 28px" }} disabled={running} onClick={run}>
@@ -45,7 +48,7 @@ export default function CheckButton() {
           {allOk && (
             <li className="ok">
               <b>החיבור תקין.</b> אם תשלום אמיתי עדיין נכשל, הסיבה תופיע בטבלת התשלומים ובשגיאות למטה
-              (למשל הגבלה בחשבון PayPal או כרטיס שנדחה).
+              (למשל הגבלה בחשבון או כרטיס שנדחה).
             </li>
           )}
         </ul>

@@ -11,7 +11,7 @@ const esc = (v: unknown) => {
 
 const COLS = [
   ["createdAt", "תאריך"], ["name", "שם"], ["email", "אימייל"], ["phone", "טלפון"], ["amount", "סכום"],
-  ["currency", "מטבע"], ["status", "סטטוס"], ["note", "הערה"], ["payerEmail", "אימייל PayPal"],
+  ["currency", "מטבע"], ["gateway", "אמצעי תשלום"], ["payInfo", "שולם בקריפטו"], ["status", "סטטוס"], ["error", "סיבה"], ["note", "הערה"], ["payerEmail", "אימייל PayPal"],
   ["orderId", "מספר הזמנה"], ["captureId", "אסמכתא"],
 ] as const;
 

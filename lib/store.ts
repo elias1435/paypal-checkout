@@ -14,7 +14,9 @@ export type Payment = {
   phone?: string;
   note?: string;
   payerEmail?: string; // PayPal account email, if paid with PayPal
-  error?: string; // why PayPal failed / left it pending (shown in admin)
+  error?: string; // why the gateway failed / left it pending (shown in admin)
+  gateway?: "paypal" | "nowpayments";
+  payInfo?: string; // e.g. "0.0012 BTC" for crypto payments
   createdAt: string;
 };
 
@@ -48,10 +50,12 @@ async function init(p: Pool) {
       INDEX idx_created (created_at)
     ) CHARACTER SET utf8mb4`
   );
-  // Tables created by older versions lack error_detail; add it (ignore "duplicate column").
-  await p.query(`ALTER TABLE ${PAYMENTS} ADD COLUMN error_detail VARCHAR(500) NULL`).catch((e) => {
-    if (e?.errno !== 1060) throw e;
-  });
+  // Tables created by older versions lack newer columns; add them (ignore "duplicate column").
+  for (const col of ["error_detail VARCHAR(500) NULL", "gateway VARCHAR(20) NULL", "pay_info VARCHAR(100) NULL"]) {
+    await p.query(`ALTER TABLE ${PAYMENTS} ADD COLUMN ${col}`).catch((e) => {
+      if (e?.errno !== 1060) throw e;
+    });
+  }
   await p.query(
     `CREATE TABLE IF NOT EXISTS ${SETTINGS} (
       k VARCHAR(50) NOT NULL PRIMARY KEY,
@@ -100,6 +104,8 @@ const fromRow = (r: Row): Payment => ({
   note: (r.note as string) ?? undefined,
   payerEmail: (r.payer_email as string) ?? undefined,
   error: (r.error_detail as string) ?? undefined,
+  gateway: ((r.gateway as string) ?? "paypal") as Payment["gateway"],
+  payInfo: (r.pay_info as string) ?? undefined,
   createdAt: new Date(r.created_at as string).toISOString(),
 });
 
@@ -135,13 +141,15 @@ export async function savePayment(p: Payment): Promise<void> {
   if (useMysql()) {
     await (await db()).query(
       `INSERT INTO ${PAYMENTS}
-        (order_id, capture_id, status, amount, currency, name, email, phone, note, payer_email, error_detail, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (order_id, capture_id, status, amount, currency, name, email, phone, note, payer_email, error_detail, gateway, pay_info, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
         capture_id = VALUES(capture_id), status = VALUES(status), amount = VALUES(amount),
-        currency = VALUES(currency), payer_email = VALUES(payer_email), error_detail = VALUES(error_detail)`,
+        currency = VALUES(currency), payer_email = VALUES(payer_email), error_detail = VALUES(error_detail),
+        pay_info = VALUES(pay_info)`,
       [p.orderId, p.captureId ?? null, p.status, p.amount, p.currency, p.name, p.email,
-       p.phone ?? null, p.note ?? null, p.payerEmail ?? null, p.error?.slice(0, 500) ?? null, new Date(p.createdAt)]
+       p.phone ?? null, p.note ?? null, p.payerEmail ?? null, p.error?.slice(0, 500) ?? null,
+       p.gateway ?? "paypal", p.payInfo?.slice(0, 100) ?? null, new Date(p.createdAt)]
     );
     return;
   }

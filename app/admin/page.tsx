@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 const STATUS: Record<string, string> = {
   COMPLETED: "הושלם", PENDING: "ממתין", CREATED: "לא הושלם", FAILED: "נכשל", DECLINED: "נדחה",
+  EXPIRED: "פג תוקף", REFUNDED: "הוחזר",
 };
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ all?: string; q?: string }> }) {
@@ -65,10 +66,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <div className="scroll">
         <table>
           <thead>
-            <tr><th>תאריך</th><th>שם</th><th>אימייל</th><th>טלפון</th><th>סכום</th><th>סטטוס</th><th>הערה</th><th>אסמכתא PayPal</th></tr>
+            <tr><th>תאריך</th><th>שם</th><th>אימייל</th><th>טלפון</th><th>סכום</th><th>אמצעי</th><th>סטטוס</th><th>הערה</th><th>אסמכתא</th></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="empty">אין תשלומים להצגה</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="empty">אין תשלומים להצגה</td></tr>}
             {rows.map((p) => (
               <tr key={p.orderId}>
                 <td>{new Date(p.createdAt).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}</td>
@@ -76,6 +77,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 <td dir="ltr" className="ltr">{p.email}{p.payerEmail && p.payerEmail !== p.email && <div className="hint">PayPal: {p.payerEmail}</div>}</td>
                 <td dir="ltr" className="ltr">{p.phone ?? ""}</td>
                 <td>{money(Number(p.amount), p.currency)}</td>
+                <td>
+                  <span className={`gw ${p.gateway ?? "paypal"}`}>{p.gateway === "nowpayments" ? "NOWPayments" : "PayPal"}</span>
+                  {p.payInfo && <div className="hint" dir="ltr">{p.payInfo}</div>}
+                </td>
                 <td>
                   <span className={`badge ${p.status}`}>{STATUS[p.status] ?? p.status}</span>
                   {p.error && (

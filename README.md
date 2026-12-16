@@ -31,6 +31,16 @@ and is **lost on every Hostinger deploy**.
 - Rate limits and cross-site checks (Sec-Fetch-Site, proxy-safe) on payment endpoints; amount validated on the server.
 - Security headers: CSP (self + PayPal only), HSTS, no framing, nosniff.
 
+## Payment gateways
+Admin → הגדרות → "אמצעי תשלום": enable PayPal and/or NOWPayments. With both on,
+the customer chooses. NOWPayments (card or crypto, you receive crypto) is configured
+entirely in the admin: API key + IPN secret (saving them requires the admin password;
+they are never sent back to the browser), sandbox mode, and who pays the fee.
+In the NOWPayments dashboard, set the IPN callback URL to `https://YOUR-DOMAIN/api/nowpayments/ipn`
+(shown with a copy button in the settings) and enable card payments if you want them.
+A NOWPayments payment is marked paid only after: a valid HMAC-SHA512 IPN signature,
+a re-check of the payment status through the NOWPayments API, and matching amount/currency.
+
 ## Troubleshooting payments
 Admin → "בדיקת PayPal" shows which environment/Client ID this site uses, runs a
 connection test (token + an unapproved 1.00 test order, never charged), and lists the

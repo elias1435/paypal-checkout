@@ -1,10 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CURRENCIES, DEFAULT_SETTINGS, Settings, TEXT_FIELDS, TextKey } from "@/lib/settings-schema";
 import BrandHeader from "../../BrandHeader";
 
-type Props = { initial: Settings; initialLogoVersion: string | null; adminUser: string; usingEnvLogin: boolean };
+type Props = {
+  initial: Settings; initialLogoVersion: string | null; adminUser: string; usingEnvLogin: boolean;
+  nowKeys: { apiKeyTail: string; ipnSecretSet: boolean }; paypalConfigured: boolean;
+};
 type Toast = { kind: "ok" | "err"; msg: string } | null;
 
 const CURRENCY_NAMES: Record<string, string> = { ILS: "₪ שקל", USD: "$ דולר", EUR: "€ אירו", GBP: "£ ליש\"ט" };
@@ -21,7 +24,11 @@ async function send(url: string, init: RequestInit) {
   return data;
 }
 
-export default function SettingsForm({ initial, initialLogoVersion, adminUser, usingEnvLogin }: Props) {
+export default function SettingsForm({ initial, initialLogoVersion, adminUser, usingEnvLogin, nowKeys: initialKeys, paypalConfigured }: Props) {
+  const [nowKeys, setNowKeys] = useState(initialKeys);
+  const [keyForm, setKeyForm] = useState({ apiKey: "", ipnSecret: "", currentPassword: "" });
+  const [ipnUrl, setIpnUrl] = useState("/api/nowpayments/ipn");
+  useEffect(() => setIpnUrl(`${window.location.origin}/api/nowpayments/ipn`), []);
   const [s, setS] = useState<Settings>(initial);
   const [logoVersion, setLogoVersion] = useState(initialLogoVersion);
   const [saving, setSaving] = useState(false);
@@ -78,6 +85,21 @@ export default function SettingsForm({ initial, initialLogoVersion, adminUser, u
       await send("/api/admin/logo", { method: "DELETE" });
       setLogoVersion(null);
       notify("ok", "הלוגו נמחק");
+    } catch (e) {
+      notify("err", (e as Error).message);
+    }
+  }
+
+  async function saveNowKeys(e: React.FormEvent) {
+    e.preventDefault();
+    if (!keyForm.apiKey && !keyForm.ipnSecret) return notify("err", "הזינו API Key או IPN Secret");
+    try {
+      const data = await send("/api/admin/nowpayments", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(keyForm),
+      });
+      setNowKeys({ apiKeyTail: data.apiKeyTail, ipnSecretSet: data.ipnSecretSet });
+      setKeyForm({ apiKey: "", ipnSecret: "", currentPassword: "" });
+      notify("ok", "מפתחות NOWPayments נשמרו");
     } catch (e) {
       notify("err", (e as Error).message);
     }
@@ -187,6 +209,69 @@ export default function SettingsForm({ initial, initialLogoVersion, adminUser, u
             <input type="checkbox" checked={s.showPhone} onChange={(e) => update("showPhone", e.target.checked)} />
             הצג שדה טלפון בטופס
           </label>
+        </div>
+      </section>
+
+      {/* ---------- Payment methods ---------- */}
+      <section className="panel">
+        <h2>אמצעי תשלום</h2>
+        <p className="hint" style={{ marginTop: -8 }}>כשיותר מאמצעי אחד פעיל, הלקוח בוחר ביניהם בעמוד התשלום. שינויי הפעלה נשמרים בכפתור "שמירת הגדרות".</p>
+        <div className="gateways">
+          <div className={`gateway ${s.paypalEnabled ? "on" : ""}`}>
+            <label className="check-row">
+              <input type="checkbox" checked={s.paypalEnabled} onChange={(e) => update("paypalEnabled", e.target.checked)} />
+              <b>PayPal</b> <span className="hint">– PayPal וכרטיס אשראי</span>
+            </label>
+            <p className={paypalConfigured ? "hint" : "notice"}>
+              {paypalConfigured
+                ? "המפתחות מוגדרים במשתני הסביבה בשרת. בדיקת חיבור: לשונית \"בדיקת תשלומים\"."
+                : "חסרים NEXT_PUBLIC_PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET במשתני הסביבה – PayPal לא יוצג ללקוחות."}
+            </p>
+          </div>
+
+          <div className={`gateway ${s.nowEnabled ? "on" : ""}`}>
+            <label className="check-row">
+              <input type="checkbox" checked={s.nowEnabled} onChange={(e) => update("nowEnabled", e.target.checked)} />
+              <b>NOWPayments</b> <span className="hint">– כרטיס אשראי / קריפטו, הכסף מתקבל בקריפטו</span>
+            </label>
+            <label className="check-row">
+              <input type="checkbox" checked={s.nowSandbox} onChange={(e) => update("nowSandbox", e.target.checked)} />
+              מצב Sandbox (בדיקות – דורש חשבון sandbox נפרד ב-NOWPayments)
+            </label>
+            <label className="check-row">
+              <input type="checkbox" checked={s.nowFeePaidByUser} onChange={(e) => update("nowFeePaidByUser", e.target.checked)} />
+              הלקוח משלם את עמלת NOWPayments
+            </label>
+
+            <form className="keys" onSubmit={saveNowKeys} autoComplete="off">
+              <div className="field">
+                <label htmlFor="nowApiKey">API Key {nowKeys.apiKeyTail && <span className="opt">(שמור: ••••{nowKeys.apiKeyTail})</span>}</label>
+                <input id="nowApiKey" dir="ltr" autoComplete="off" placeholder={nowKeys.apiKeyTail ? "השאירו ריק כדי לא לשנות" : "הדביקו כאן"}
+                  value={keyForm.apiKey} onChange={(e) => setKeyForm({ ...keyForm, apiKey: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="nowIpn">IPN Secret {nowKeys.ipnSecretSet && <span className="opt">(שמור)</span>}</label>
+                <input id="nowIpn" type="password" dir="ltr" autoComplete="new-password" placeholder={nowKeys.ipnSecretSet ? "השאירו ריק כדי לא לשנות" : "הדביקו כאן"}
+                  value={keyForm.ipnSecret} onChange={(e) => setKeyForm({ ...keyForm, ipnSecret: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="nowPw">סיסמת מנהל לאישור <span className="req">*</span></label>
+                <input id="nowPw" type="password" dir="ltr" required autoComplete="current-password"
+                  value={keyForm.currentPassword} onChange={(e) => setKeyForm({ ...keyForm, currentPassword: e.target.value })} />
+              </div>
+              <div><button className="btn btn-outline" type="submit">שמירת מפתחות</button></div>
+            </form>
+            <div className="field">
+              <label>כתובת IPN (להדבקה בלוח הבקרה של NOWPayments)</label>
+              <div className="copy-row">
+                <input readOnly dir="ltr" value={ipnUrl} onFocus={(e) => e.target.select()} />
+                <button type="button" className="btn btn-outline" onClick={() => navigator.clipboard?.writeText(ipnUrl).then(() => notify("ok", "הועתק"))}>העתקה</button>
+              </div>
+            </div>
+            {s.nowEnabled && (!nowKeys.apiKeyTail || !nowKeys.ipnSecretSet) && (
+              <p className="notice">NOWPayments מסומן כפעיל אבל חסרים API Key או IPN Secret – הוא לא יוצג ללקוחות עד שישמרו.</p>
+            )}
+          </div>
         </div>
       </section>
 
